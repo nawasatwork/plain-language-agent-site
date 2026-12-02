@@ -1,11 +1,10 @@
 {
   "networks": [
     {
-      "name": "little_oven_pizza"
+      "name": "plain_page"
     }
   ],
   "actions": {
-    "version": 1,
-    "module": "./bridge-actions.js"
+    "version": 1
   }
 }

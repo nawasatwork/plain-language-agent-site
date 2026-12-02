@@ -1,21 +1,19 @@
 {
-  "brand": "Little Oven Pizza Assistant",
+  "brand": "Plain-language permit assistant",
   "networks": [
     {
-      "name": "little_oven_pizza",
-      "front_man": "little_oven_assistant",
-      "hocon": "./little_oven_pizza.network.json",
-      "description": "Ask about our pizzas, allergens, address and opening hours, fill your cart and place a demo order.",
+      "name": "plain_page",
+      "front_man": "plain_page_assistant",
+      "hocon": "./plain_page.network.json",
+      "description": "Ask for a simpler page: plain-language rewrites, term definitions and a step-by-step form. Every change can be undone.",
       "tags": [
         "agentified-website"
       ],
       "sample_queries": [
-        "Which pizzas are vegan or gluten-free, and what allergens do they have?",
-        "Add two Margherita pizzas and one Roasted Veg to my cart.",
-        "Order one Pepperoni for pickup as soon as possible. My name is Sam Lee.",
-        "Is there somewhere to stay nearby?",
-        "Can we go out on a boat trip while we're in Marrow Point?",
-        "Can I book a table for Saturday or use a discount code?"
+        "Rewrite the fees in plain words.",
+        "Show the form one step at a time.",
+        "What do I have to do, and by when?",
+        "Undo that."
       ]
     }
   ],
@@ -24,36 +22,33 @@
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"
   },
-  "allowed_peers": [
-    "http://127.0.0.1:8080",
-    "http://localhost:8081"
-  ],
+  "allowed_peers": [],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Calls only the partner sites in allowed_peers, after the visitor agrees, plus page-local actions."
+    "note": "Local agents and page-local actions only."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
-    "network": "little_oven_pizza",
-    "front_man": "little_oven_assistant",
+    "network": "plain_page",
+    "front_man": "plain_page_assistant",
     "available": false,
     "reason": "This is a static bundle; a public MCP facade requires an application host."
   },
   "theme": {
-    "primary": "#a63220"
+    "primary": "#0b5cad"
   },
   "linking": {
     "protocol": "nsdeploy-link/v1",
     "exports": [
       {
-        "network": "little_oven_pizza",
-        "front_man": "little_oven_assistant",
+        "network": "plain_page",
+        "front_man": "plain_page_assistant",
         "aliases": [
-          "little_oven_pizza",
-          "little_oven_assistant"
+          "plain_page",
+          "plain_page_assistant"
         ],
-        "url": "little_oven_pizza"
+        "url": "plain_page"
       }
     ],
     "imports": [],
@@ -72,13 +67,10 @@
   "actions": {
     "version": 1,
     "module": "./site-actions.js",
-    "bridge": "./bridge/action-bridge.html",
     "agentTools": [
-      "get_restaurant_state",
-      "add_to_cart",
-      "set_cart_quantities",
-      "place_demo_order",
-      "place_order"
-    ]
+      "get_page_state",
+      "apply_patch"
+    ],
+    "bridge": "./bridge/action-bridge.html"
   }
 }

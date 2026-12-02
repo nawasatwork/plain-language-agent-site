@@ -2,7 +2,7 @@
 // Rule #1: the AI never writes HTML. Everything it supplies is inserted as plain text.
 // Rule #2: every patch is checked first, and every applied patch can be undone.
 
-export const OPS = ["replace_text", "define_term", "set_step_view", "highlight_next", "undo"];
+export const OPS = ["replace_text", "define_term", "set_step_view", "highlight_next", "undo", "undo_all", "redo"];
 const FIELDS = ["op", "region", "text", "term", "definition", "mode", "label", "reason"];
 const MAX = { text: 2000, term: 60, definition: 300, label: 80, reason: 200 };
 const NEEDS = {
@@ -11,18 +11,74 @@ const NEEDS = {
   set_step_view: ["mode"],
   highlight_next: ["region", "label"],
   undo: [],
+  undo_all: [],
+  redo: [],
 };
 // Which data-adaptable permission each op needs on its region.
 const PERMISSION = { replace_text: "text", define_term: "define", highlight_next: "highlight" };
 
 const states = new WeakMap(); // one undo stack and one log per document
 function stateOf(doc) {
-  if (!states.has(doc)) states.set(doc, { stack: [], log: [] });
+  if (!states.has(doc)) states.set(doc, { stack: [], log: [], redo: [] });
   return states.get(doc);
 }
 
+// A region's body is everything except its heading and the notes and badges we add ourselves.
+// replace_text changes only the body, so the page keeps its real heading and styling.
+const isOurs = (n) => n.nodeType === 1 && (n.classList.contains("adapt-note") || n.classList.contains("adapt-badge"));
+const isHeading = (n) => n.nodeType === 1 && /^H[1-6]$/.test(n.tagName);
+const bodyNodes = (el) => {
+  const kids = [...el.childNodes];
+  const afterHeading = kids.slice(kids.findIndex(isHeading) + 1); // everything after the first heading
+  return afterHeading.filter((n) => !isOurs(n) && !(n.nodeType === 3 && !n.textContent.trim()));
+};
+const bodyText = (el) => bodyNodes(el).map((n) => n.textContent).join(" ").replace(/\s+/g, " ").trim();
+
 const regionEl = (doc, name) =>
   [...doc.querySelectorAll("[data-region]")].find((el) => el.dataset.region === name);
+
+
+// Every digit-run (21, 90, 2, 1,200, 3.5) in a piece of text. A rewrite may change the
+// words, but it must keep exactly the same numbers: no dropped deadline, no invented fee.
+const numbersIn = (text) => new Set(text.match(/\d+(?:[.,]\d+)*/g) ?? []);
+const without = (a, b) => [...a].filter((n) => !b.has(n));
+
+// Words that quietly soften or strengthen a rule. A rewrite may not add one the original lacks:
+// "non-refundable" must not become "usually non-refundable".
+const QUALIFIERS = ["usually", "typically", "generally", "often", "sometimes", "normally", "probably", "mostly", "mainly", "roughly", "approximately", "always", "never", "definitely", "certainly"];
+const qualifiersAdded = (original, replacement) =>
+  QUALIFIERS.filter((w) => {
+    const re = new RegExp(`\\b${w}\\b`, "i");
+    return re.test(replacement) && !re.test(original);
+  });
+// The publisher lists phrases a rewrite must keep in the region's data-keep attribute, separated by |.
+const keepPhrases = (el) => (el.dataset.keep || "").split("|").map((p) => p.trim()).filter(Boolean);
+
+const OP_FOR_PERMISSION = { text: "replace_text", define: "define_term", highlight: "highlight_next" };
+const allowedOps = (el) =>
+  (el.dataset.adaptable || "").split(/\s+/).map((p) => OP_FOR_PERMISSION[p]).filter(Boolean);
+
+/**
+ * What the assistant may know about the page: region names, what each allows, and the
+ * current text of text regions. It never includes anything the visitor typed in the form.
+ */
+export function describePage(doc = document) {
+  const form = doc.querySelector("form[data-steps]");
+  const steps = form ? [...form.querySelectorAll("[data-step]")] : [];
+  return {
+    regions: [...doc.querySelectorAll("[data-region]")].map((el) => ({
+      region: el.dataset.region,
+      heading: el.querySelector("h1, h2, h3, h4, h5, h6")?.textContent,
+      allowed_ops: allowedOps(el),
+      ...(allowedOps(el).includes("replace_text")
+        ? { text: bodyText(el).replace(/\s+/g, " ").trim() }
+        : {}),
+      ...(keepPhrases(el).length ? { must_keep: keepPhrases(el) } : {}),
+    })),
+    step_view: { available: steps.length > 0, on: form?.dataset.view === "steps", steps: steps.length },
+    ...summary(stateOf(doc)),
+  };
+}
 
 export function listRegions(doc = document) {
   return [...doc.querySelectorAll("[data-region]")].map((el) => el.dataset.region);
@@ -42,6 +98,7 @@ export function validatePatch(patch, doc = document) {
     return { ok: false, errors };
   }
   if (typeof patch.reason !== "string" || !patch.reason.trim()) errors.push("reason is required");
+  if (typeof patch.text === "string" && !patch.text.trim()) errors.push("text must not be empty");
   for (const key of NEEDS[patch.op]) {
     if (patch[key] === undefined || patch[key] === "") errors.push(`${patch.op} needs ${key}`);
   }
@@ -53,10 +110,13 @@ export function validatePatch(patch, doc = document) {
   }
   if (errors.length) return { ok: false, errors };
 
-  if (patch.op === "undo") {
+  if (patch.op === "undo" || patch.op === "undo_all") {
     if (!stateOf(doc).stack.length) errors.push("nothing to undo");
+  } else if (patch.op === "redo") {
+    if (!stateOf(doc).redo.length) errors.push("nothing to redo");
   } else if (patch.op === "set_step_view") {
     if (patch.mode !== "one_at_a_time") errors.push("mode must be one_at_a_time");
+    if (patch.region !== undefined) errors.push("set_step_view takes no region: it applies to the whole form");
     const form = doc.querySelector("form[data-steps]");
     if (!form || !form.querySelector("[data-step]")) errors.push("this page has no steps to show");
     else if (form.dataset.view === "steps") errors.push("step view is already on");
@@ -67,11 +127,26 @@ export function validatePatch(patch, doc = document) {
       const allowed = (el.dataset.adaptable || "").split(/\s+/);
       if (!allowed.includes(PERMISSION[patch.op])) {
         errors.push(`region ${patch.region} does not allow ${patch.op}`);
-      } else if (
-        patch.op === "define_term" &&
-        !el.textContent.toLowerCase().includes(patch.term.toLowerCase())
-      ) {
-        errors.push(`term "${patch.term}" does not appear in region ${patch.region}`);
+      } else if (patch.op === "replace_text") {
+        const before = numbersIn(bodyText(el));
+        const after = numbersIn(patch.text);
+        const missing = without(before, after);
+        const extra = without(after, before);
+        if (missing.length) errors.push(`the new text must keep these numbers: ${missing.join(", ")}`);
+        if (extra.length) errors.push(`the new text must not add these numbers: ${extra.join(", ")}`);
+        const lower = patch.text.toLowerCase();
+        const lost = keepPhrases(el).filter((phrase) => !lower.includes(phrase.toLowerCase()));
+        if (lost.length) errors.push(`the new text must keep these phrases: ${lost.join(", ")}`);
+        const hedges = qualifiersAdded(bodyText(el), patch.text);
+        if (hedges.length) errors.push(`the new text must not add qualifiers that are not in the original: ${hedges.join(", ")}`);
+      } else if (patch.op === "define_term") {
+        if (!bodyText(el).toLowerCase().includes(patch.term.toLowerCase())) {
+          errors.push(`term "${patch.term}" does not appear in region ${patch.region}`);
+        }
+        const extra = without(numbersIn(patch.definition), numbersIn(bodyText(el)));
+        if (extra.length) errors.push(`the definition must not add these numbers: ${extra.join(", ")}`);
+        const hedges = qualifiersAdded(bodyText(el), patch.definition);
+        if (hedges.length) errors.push(`the definition must not add qualifiers that are not in the region: ${hedges.join(", ")}`);
       }
     }
   }
@@ -85,10 +160,26 @@ export function applyPatch(patch, doc = document) {
   if (patch.op === "undo") {
     const last = state.stack.pop();
     last.revert();
-    return record(doc, state, { op: "undo", region: last.region, reason: patch.reason });
+    state.redo.push(last.patch); // keep the exact change so redo can bring it back
+    return record(doc, state, { op: "undo", region: last.patch.region, reason: patch.reason });
+  }
+  if (patch.op === "undo_all") {
+    while (state.stack.length) {
+      const last = state.stack.pop();
+      last.revert();
+      state.redo.push(last.patch); // redo then brings the oldest change back first
+    }
+    return record(doc, state, { op: "undo_all", region: null, reason: patch.reason });
+  }
+  if (patch.op === "redo") {
+    const again = state.redo.pop();
+    const revert = APPLY[again.op](again, doc);
+    state.stack.push({ patch: again, region: again.region ?? "form", reason: again.reason, revert });
+    return record(doc, state, { op: "redo", region: again.region, reason: patch.reason });
   }
   const revert = APPLY[patch.op](patch, doc);
-  state.stack.push({ region: patch.region, revert });
+  state.redo.length = 0; // a new change ends the redo history
+  state.stack.push({ patch, region: patch.region ?? "form", reason: patch.reason, revert });
   return record(doc, state, patch);
 }
 
@@ -103,7 +194,58 @@ function record(doc, state, patch) {
   state.log.push(receipt);
   const status = doc.getElementById("adapt-status"); // read aloud by screen readers
   if (status) status.textContent = `Page adapted: ${patch.reason}`;
-  return { ok: true, errors: [], receipt };
+  renderBar(doc, state);
+  return { ok: true, errors: [], receipt, ...summary(state) };
+}
+
+// The page's current truth: how many changes are on it and which regions differ from the original.
+const summary = (state) => ({
+  changes_applied: state.stack.length,
+  modified_regions: [...new Set(state.stack.map((entry) => entry.region))],
+  page_shows_original_wording: state.stack.length === 0,
+  page_summary: state.stack.length
+    ? `The page currently shows the assistant's changes to: ${[...new Set(state.stack.map((e) => (e.region === "form" ? "the form (one step at a time)" : e.region)))].join(", ")}. Everything else shows the council's original wording.`
+    : "The page shows the council's original wording everywhere.",
+  can_redo: state.redo.length > 0,
+});
+
+// A visible list of the assistant's changes with Undo buttons: the page, not the chat, is the truth.
+function renderBar(doc, state) {
+  const bar = doc.getElementById("adapt-bar");
+  if (!bar) return;
+  bar.replaceChildren();
+  const count = state.stack.length;
+  const canRedo = state.redo.length > 0;
+  bar.hidden = count === 0 && !canRedo;
+  if (bar.hidden) return;
+  const refocus = () => (bar.hidden ? doc.getElementById("main") : bar.querySelector("button"))?.focus();
+  const button = (label, onClick) => {
+    const el = make(doc, "button", "", label);
+    el.type = "button";
+    el.addEventListener("click", () => {
+      onClick();
+      refocus();
+    });
+    return el;
+  };
+  if (count) {
+    bar.append(make(doc, "p", "", `The assistant has changed this page (${count} ${count === 1 ? "change" : "changes"}). The council's original wording is the official text.`));
+    const list = make(doc, "ul");
+    for (const entry of state.stack) list.append(make(doc, "li", "", entry.reason));
+    bar.append(
+      list,
+      button("Undo last change", () => applyPatch({ op: "undo", reason: "You pressed Undo last change" }, doc)),
+      " ",
+      button("Undo all changes", () => {
+        applyPatch({ op: "undo_all", reason: "You pressed Undo all changes" }, doc);
+      }),
+    );
+  } else {
+    bar.append(make(doc, "p", "", "The page shows the council's original wording."));
+  }
+  if (canRedo) {
+    bar.append(" ", button("Bring back the last undone change", () => applyPatch({ op: "redo", reason: "You pressed Redo" }, doc)));
+  }
 }
 
 const make = (doc, tag, className, text) => {
@@ -113,16 +255,55 @@ const make = (doc, tag, className, text) => {
   return el;
 };
 
+/**
+ * Turn plain text into paragraphs and bullet lists. A blank line ends a paragraph, and a line
+ * starting with "- " is a list item. Everything is inserted with textContent, never as HTML.
+ */
+function textToBlocks(doc, text) {
+  const blocks = [];
+  let lines = [];
+  let list = null;
+  const endParagraph = () => {
+    if (lines.length) blocks.push(make(doc, "p", "", lines.join(" ")));
+    lines = [];
+  };
+  const endList = () => {
+    if (list) blocks.push(list);
+    list = null;
+  };
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    const item = line.match(/^[-*\u2022]\s+(.*)$/);
+    if (!line) {
+      endParagraph();
+      endList();
+    } else if (item) {
+      endParagraph();
+      list ??= make(doc, "ul");
+      list.append(make(doc, "li", "", item[1]));
+    } else {
+      endList();
+      lines.push(line);
+    }
+  }
+  endParagraph();
+  endList();
+  return blocks;
+}
+
 const APPLY = {
   replace_text(patch, doc) {
     const el = regionEl(doc, patch.region);
-    const saved = doc.createDocumentFragment();
-    while (el.firstChild) saved.appendChild(el.firstChild); // keep the originals for undo
-    for (const para of patch.text.split(/\n\s*\n/)) {
-      if (para.trim()) el.appendChild(make(doc, "p", "", para.trim()));
-    }
+    const old = bodyNodes(el);
+    const marker = doc.createComment("adapted"); // remembers where the body was, for undo
+    el.insertBefore(marker, old[0] ?? null);
+    const fresh = textToBlocks(doc, patch.text);
+    for (const node of fresh) el.insertBefore(node, marker);
+    old.forEach((node) => node.remove());
     return () => {
-      el.replaceChildren(saved);
+      fresh.forEach((node) => node.remove());
+      for (const node of old) el.insertBefore(node, marker);
+      marker.remove();
     };
   },
 

@@ -2,13 +2,13 @@
   "protocol": "nsdeploy-link/v1",
   "exports": [
     {
-      "network": "little_oven_pizza",
-      "front_man": "little_oven_assistant",
+      "network": "plain_page",
+      "front_man": "plain_page_assistant",
       "aliases": [
-        "little_oven_pizza",
-        "little_oven_assistant"
+        "plain_page",
+        "plain_page_assistant"
       ],
-      "url": "little_oven_pizza"
+      "url": "plain_page"
     }
   ],
   "imports": [],

@@ -80,6 +80,11 @@ export function describePage(doc = document) {
   };
 }
 
+/** The visible heading of a region, or its name when it has none. */
+export function headingOf(doc, region) {
+  return regionEl(doc, region)?.querySelector("h1, h2, h3, h4, h5, h6")?.textContent.trim() ?? region;
+}
+
 export function listRegions(doc = document) {
   return [...doc.querySelectorAll("[data-region]")].map((el) => el.dataset.region);
 }

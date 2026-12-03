@@ -4,6 +4,7 @@
 // change can be undone, and every change is announced to screen readers (ui-patch.js).
 import { ChatFollow } from "./chat-follow.js";
 import { applyPatch, validatePatch, listRegions, getLog } from "./ui-patch.js";
+import { attachObserver, askAssistant } from "./observer.js";
 
 export class AssistantMount {
   static GREETING = "I can make this page easier to follow. Tell me what is confusing. For example: \"Rewrite the fees in plain words\" or \"Show the form one step at a time.\" Every change can be undone, and the original wording is the official text.";
@@ -29,7 +30,11 @@ export class AssistantMount {
       status.textContent = needsKey
         ? "The assistant needs your AI provider key. Add it in AI model settings below."
         : "Assistant connected to this page.";
-      if (!needsKey) AssistantMount.greet();
+      if (!needsKey) {
+        AssistantMount.greet();
+        // Offers help when the visitor seems stuck. It never changes the page without a yes.
+        window.uiObserver = attachObserver(document, { ask: (text) => askAssistant(document, text) });
+      }
       return booted.engine;
     } catch (error) {
       // The page must keep working without the assistant.

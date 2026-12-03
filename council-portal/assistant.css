@@ -18,6 +18,17 @@
   --ns-muted: #59636e;
 }
 
+/* The widget keeps its own light colors on both light and dark pages. Give it its own surface,
+   or the title, the Developer button and the settings line land on the page's background and
+   can become dark text on a dark page (Lighthouse caught exactly that). */
+#agent-app {
+  background: var(--ns-bg);
+  color: var(--ns-fg);
+  border: 1px solid var(--ns-border);
+  border-radius: 12px;
+  padding: 16px;
+}
+
 .assistant-panels {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 240px;

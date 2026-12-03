@@ -22,5 +22,7 @@ button { font: inherit; padding: .5rem 1rem; margin-top: 1rem; }
 .adapt-bar { border: 2px solid var(--accent); padding: .5rem 1rem 1rem; margin: 1rem 0; }
 .adapt-bar button { margin-right: .5rem; }
 main:focus { outline: none; }
-.adapt-offer { border: 2px dashed var(--accent); padding: .5rem 1rem 1rem; margin: 1rem 0; }
+/* Fixed to the bottom of the screen so it is seen wherever the visitor has scrolled, and it never
+   pushes the text they are reading. */
+.adapt-offer { position: fixed; left: 1rem; right: 1rem; bottom: 1rem; max-width: 36rem; max-height: 40vh; overflow: auto; margin: 0 auto; padding: .5rem 1rem 1rem; background: var(--bg); color: var(--text); border: 2px solid var(--accent); border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, .3); z-index: 1000; }
 .adapt-offer button { margin-right: .5rem; }

@@ -135,6 +135,7 @@ export function attachObserver(doc, { ask, tracker, tickMs = 1000 } = {}) {
   const visible = new Set();
   let lastActivity = Date.now();
   let showing = null;
+  let stale = 0; // ticks the offered section has been out of view
 
   for (const el of doc.querySelectorAll("[data-region]")) {
     const adaptable = (el.dataset.adaptable || "").split(/\s+/);
@@ -150,6 +151,7 @@ export function attachObserver(doc, { ask, tracker, tickMs = 1000 } = {}) {
 
   const hide = () => {
     showing = null;
+    stale = 0;
     if (box) {
       box.replaceChildren();
       box.hidden = true;
@@ -206,6 +208,11 @@ export function attachObserver(doc, { ask, tracker, tickMs = 1000 } = {}) {
   };
   const onKey = (event) => {
     onActivity();
+    if (event.key === "Escape" && showing) {
+      tracker.decline(showing.region);
+      hide();
+      return;
+    }
     const region = regionOf(event.target);
     if (region) tracker.addKeys(region, 1, event.key === "Backspace" || event.key === "Delete" ? 1 : 0);
   };
@@ -213,33 +220,59 @@ export function attachObserver(doc, { ask, tracker, tickMs = 1000 } = {}) {
   events.forEach((name) => doc.addEventListener(name, onActivity, { passive: true, capture: true }));
   doc.addEventListener("keydown", onKey, true);
 
+  const setVisible = (region, on) => {
+    if (on) {
+      if (!visible.has(region)) tracker.enter(region);
+      visible.add(region);
+    } else visible.delete(region);
+  };
+
   let io = null;
   if (win.IntersectionObserver) {
     io = new win.IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        const region = entry.target.dataset.region;
-        if (entry.isIntersecting) {
-          if (!visible.has(region)) tracker.enter(region);
-          visible.add(region);
-        } else visible.delete(region);
-      }
+      for (const entry of entries) setVisible(entry.target.dataset.region, entry.isIntersecting);
     }, { threshold: 0.6 });
     doc.querySelectorAll('[data-region][data-adaptable~="text"]').forEach((el) => io.observe(el));
   }
 
-  const timer = win.setInterval(() => {
+  const tick = () => {
     if (Date.now() - lastActivity >= 4000) for (const region of visible) tracker.addDwell(region, tickMs);
+    // An offer about a section the visitor has scrolled away from is stale: withdraw it quietly.
+    if (showing && showing.kind !== "corrections") {
+      stale = visible.has(showing.region) ? 0 : stale + 1;
+      if (stale >= 3) {
+        tracker.decline(showing.region);
+        hide();
+      }
+    }
     check();
-  }, tickMs);
+  };
+  const timer = win.setInterval(tick, tickMs);
 
   return {
     tracker,
     check,
+    tick,
+    setVisible,
     simulate(region, kind, amount) {
       if (kind === "dwell") tracker.addDwell(region, amount);
       else if (kind === "reread") for (let i = 0; i <= amount; i += 1) tracker.enter(region);
       else if (kind === "corrections") tracker.addKeys(region, amount, Math.ceil(amount * 0.5));
       check();
+    },
+    /** What the observer currently sees, for checking by hand: uiObserver.debug() in the console. */
+    debug() {
+      const regions = {};
+      for (const [name, e] of tracker.regions) {
+        regions[name] = { type: e.type, dwell_seconds: Math.round(e.dwell / 1000), entries: e.entries, keys: e.keys, corrections: e.corrections, state: e.state };
+      }
+      return {
+        offers_disabled: tracker.disabled,
+        visible_now: [...visible],
+        idle_seconds: Math.round((Date.now() - lastActivity) / 1000),
+        changed_regions: describePage(doc).modified_regions,
+        regions,
+      };
     },
     stop() {
       win.clearInterval(timer);

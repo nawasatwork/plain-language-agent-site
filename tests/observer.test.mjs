@@ -163,3 +163,61 @@ test("offer wording uses the page's real heading", () => {
   assert.equal(offerWords(doc, { region: "next-steps", kind: "dwell" }).request, "Rewrite the What happens next section in plain words.");
   dom.window.close();
 });
+
+test("debug() shows what the observer sees, with counts only", () => {
+  const { dom, doc } = page();
+  const observer = attachObserver(doc, { ask: () => {}, tickMs: 3_600_000 });
+  observer.tracker.addDwell("fees", 12000);
+  const info = observer.debug();
+  assert.equal(info.offers_disabled, false);
+  assert.equal(info.regions.fees.dwell_seconds, 12);
+  assert.equal(info.regions.fees.type, "text");
+  assert.equal(info.regions["form-vehicle"].type, "form");
+  assert.deepEqual(info.changed_regions, []);
+  observer.stop();
+  dom.window.close();
+});
+
+test("Escape dismisses the offer like Not now", () => {
+  const { dom, doc } = page();
+  const observer = attachObserver(doc, { ask: () => {}, tickMs: 3_600_000 });
+  const box = doc.getElementById("adapt-offer");
+  observer.simulate("fees", "dwell", 30000);
+  assert.equal(box.hidden, false);
+  doc.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  assert.equal(box.hidden, true);
+  observer.simulate("fees", "dwell", 1); // paused by the cooldown
+  assert.equal(box.hidden, true);
+  observer.stop();
+  dom.window.close();
+});
+
+test("an offer about a section the visitor scrolled away from is withdrawn", () => {
+  const { dom, doc } = page();
+  const observer = attachObserver(doc, { ask: () => {}, tickMs: 3_600_000 });
+  const box = doc.getElementById("adapt-offer");
+  observer.setVisible("fees", true);
+  observer.simulate("fees", "dwell", 30000);
+  assert.equal(box.hidden, false);
+  observer.tick();
+  observer.tick();
+  observer.tick();
+  assert.equal(box.hidden, false); // still reading it: the offer stays
+  observer.setVisible("fees", false);
+  observer.tick();
+  observer.tick();
+  assert.equal(box.hidden, false); // two ticks away is not enough
+  observer.tick();
+  assert.equal(box.hidden, true); // three ticks away withdraws it
+  observer.stop();
+  dom.window.close();
+});
+
+test("the offer is fixed to the screen and comes after the page content in the DOM", () => {
+  const css = readFileSync(new URL("../council-portal/permit.css", import.meta.url), "utf8");
+  assert.match(css, /\.adapt-offer\s*\{[^}]*position:\s*fixed/);
+  const { dom, doc } = page();
+  const box = doc.getElementById("adapt-offer");
+  assert.ok(doc.querySelector("main").compareDocumentPosition(box) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+  dom.window.close();
+});

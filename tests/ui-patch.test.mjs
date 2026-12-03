@@ -294,3 +294,13 @@ test("page_summary says exactly which regions are changed", () => {
   assert.ok(summary.includes("the form (one step at a time)"));
   assert.ok(!summary.includes("eligibility"));
 });
+
+test("what the assistant inserts is marked data-adapted, and undo takes the mark away", () => {
+  const doc = fresh();
+  applyPatch(good, doc);
+  applyPatch({ op: "define_term", region: "fees", term: "Schedule 2", definition: "the price list", reason: "Explain" }, doc);
+  assert.ok(doc.querySelector('[data-region="intro"] p[data-adapted]'), "rewritten text is marked");
+  assert.ok(doc.querySelector('[data-region="fees"] .adapt-note[data-adapted]'), "definition is marked");
+  applyPatch({ op: "undo_all", reason: "Back to the original" }, doc);
+  assert.equal(doc.querySelectorAll("[data-adapted]").length, 0);
+});

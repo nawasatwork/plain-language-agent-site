@@ -303,7 +303,10 @@ const APPLY = {
     const marker = doc.createComment("adapted"); // remembers where the body was, for undo
     el.insertBefore(marker, old[0] ?? null);
     const fresh = textToBlocks(doc, patch.text);
-    for (const node of fresh) el.insertBefore(node, marker);
+    for (const node of fresh) {
+      node.dataset.adapted = ""; // styled as changed by the assistant; leaves with the node on undo
+      el.insertBefore(node, marker);
+    }
     old.forEach((node) => node.remove());
     return () => {
       fresh.forEach((node) => node.remove());
@@ -315,6 +318,7 @@ const APPLY = {
   define_term(patch, doc) {
     const el = regionEl(doc, patch.region);
     const note = make(doc, "p", "adapt-note");
+    note.dataset.adapted = "";
     note.append(make(doc, "strong", "", patch.term), `: ${patch.definition}`);
     el.appendChild(note);
     return () => note.remove();

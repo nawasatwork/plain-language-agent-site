@@ -11,10 +11,29 @@
 <body>
   <a class="skip" href="#main">Skip to the application</a>
   <header>
-    <p class="demo">Demo site. Northfield Borough Council is fictional.</p>
-    <h1>Renew a Residential Parking Permit</h1>
+    <div class="masthead">
+      <div class="wrap masthead-inner">
+        <p class="council-name">Northfield Borough Council</p>
+        <p class="demo">Demo site. Northfield Borough Council is fictional.</p>
+      </div>
+    </div>
+    <div class="hero">
+      <div class="wrap hero-inner">
+        <div>
+          <p class="eyebrow">Parking</p>
+          <h1>Renew a Residential Parking Permit</h1>
+        </div>
+        <div class="permit" aria-hidden="true">
+          <span class="permit-sign">P</span>
+          <span class="permit-title">Resident permit</span>
+          <span class="permit-zone">Zone C</span>
+          <span class="permit-reg">NB24 RES</span>
+        </div>
+      </div>
+    </div>
   </header>
 
+  <div class="wrap">
   <div id="adapt-bar" class="adapt-bar" role="region" aria-label="Changes made by the assistant" hidden></div>
 
   <main id="main" tabindex="-1">
@@ -88,6 +107,7 @@
       </div>
     </section>
   </main>
+  </div>
 
   <div id="adapt-status" class="visually-hidden" role="status"></div>
 

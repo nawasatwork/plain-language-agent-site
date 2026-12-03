@@ -1,28 +1,87 @@
-:root { --text: #1a1a1a; --bg: #ffffff; --accent: #0b5cad; --line: #767676; }
-@media (prefers-color-scheme: dark) { :root { --text: #f2f2f2; --bg: #121212; --accent: #7db7f0; --line: #9a9a9a; } }
-body { font: 1rem/1.6 system-ui, sans-serif; color: var(--text); background: var(--bg); max-width: 42rem; margin: 0 auto; padding: 1rem; }
-h1 { font-size: 1.6rem; line-height: 1.25; }
-h2 { font-size: 1.2rem; }
-.demo { font-size: .9rem; border: 1px solid var(--line); padding: .25rem .5rem; display: inline-block; }
-.skip { position: absolute; left: -999px; }
-.skip:focus { left: 1rem; top: 1rem; background: var(--bg); padding: .5rem; }
-fieldset { border: 1px solid var(--line); margin: 1rem 0; padding: 1rem; }
-legend { font-weight: 700; padding: 0 .5rem; }
-label { display: block; margin-top: .75rem; }
-label.inline { display: inline; }
-input:not([type="checkbox"]), select { display: block; width: 100%; font: inherit; padding: .4rem; box-sizing: border-box; }
-button { font: inherit; padding: .5rem 1rem; margin-top: 1rem; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* Fonts are self-hosted (SIL OFL 1.1, licences in fonts/). The fallbacks keep the page readable
+   if a file is missing. */
+@font-face { font-family: "Bitter"; src: url("fonts/bitter-latin-wght-normal.woff2") format("woff2-variations"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible"; src: url("fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible"; src: url("fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+/* Tokens. tests/contrast.test.mjs checks every text pair in both schemes. Yellow (--signal, --tint)
+   is only for the permit and for what the assistant changed. */
+:root { --text: #13272b; --bg: #f4f6f3; --surface: #ffffff; --muted: #46585c; --accent: #0d5a47; --on-accent: #ffffff; --line: #627376; --brand: #0d5a47; --on-brand: #ffffff; --signal: #ffd23f; --on-signal: #13272b; --tint: #fff3c4; --focus: #13272b; }
+@media (prefers-color-scheme: dark) { :root { --text: #e8f0ee; --bg: #0e1a1d; --surface: #15272b; --muted: #a9bcbf; --accent: #6dd3b1; --on-accent: #0e1a1d; --line: #8aa0a4; --brand: #0d5a47; --on-brand: #ffffff; --signal: #ffd23f; --on-signal: #13272b; --tint: #3b3411; --focus: #13272b; } }
+:root { color-scheme: light dark; --font-body: "Atkinson Hyperlegible", Verdana, system-ui, sans-serif; --font-head: "Bitter", Georgia, serif; }
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; font: 1.125rem/1.6 var(--font-body); color: var(--text); background: var(--bg); }
+h1, h2, legend { font-family: var(--font-head); line-height: 1.2; }
+h1 { font-size: clamp(2rem, 4vw + 1rem, 3rem); font-weight: 700; margin: 0; max-width: 18ch; }
+h2 { font-size: 1.5rem; font-weight: 650; margin: 0 0 .5rem; }
+p, li { max-width: 66ch; }
+a { color: var(--accent); }
+.wrap { max-width: 60rem; margin: 0 auto; padding: 0 1.25rem; }
+
+/* Visible focus everywhere: a dark ring with a yellow halo shows on light, dark and green. */
+:focus-visible { outline: 3px solid transparent; box-shadow: 0 0 0 3px var(--focus), 0 0 0 7px var(--signal); border-radius: 2px; }
 [hidden] { display: none !important; }
-.adapt-note { border-left: 4px solid var(--accent); padding-left: .75rem; }
-.adapt-badge { display: inline-block; font-weight: 700; border: 2px solid var(--accent); padding: 0 .5rem; margin-bottom: .5rem; }
-.adapt-nav { margin-bottom: 1rem; }
+main:focus { outline: none; box-shadow: none; }
+.skip { position: absolute; left: -999px; z-index: 10; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--signal); color: var(--on-signal); padding: .5rem 1rem; font-weight: 700; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.adapt-bar { border: 2px solid var(--accent); padding: .5rem 1rem 1rem; margin: 1rem 0; }
+/* Masthead and hero */
+.masthead { background: var(--brand); color: var(--on-brand); }
+.masthead-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; padding-block: .75rem; }
+.masthead p { margin: 0; max-width: none; }
+.council-name { font-family: var(--font-head); font-weight: 700; font-size: 1.2rem; }
+.council-name::before { content: ""; display: inline-block; width: .9rem; height: .9rem; margin-right: .5rem; background: var(--on-brand); border-radius: 50% 50% 0 50%; vertical-align: -.05rem; }
+.demo { font-size: .95rem; border: 1px solid var(--on-brand); border-radius: 999px; padding: .1rem .75rem; }
+.hero { background: var(--surface); border-bottom: 1px solid var(--line); }
+.hero-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2rem; padding-block: 2.5rem; }
+.eyebrow { margin: 0 0 .5rem; color: var(--muted); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: .95rem; }
+
+/* The permit is decoration (aria-hidden), drawn in CSS: a windscreen permit with a "P" sign. */
+.permit { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: .9rem; align-items: center; width: 15rem; padding: 1rem 1.1rem; background: var(--signal); color: var(--on-signal); border-radius: 14px; box-shadow: 0 0 0 3px var(--on-signal) inset, 6px 8px 0 rgba(0, 0, 0, .18); transform: rotate(-3deg); }
+.permit-sign { grid-row: 1 / 4; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; background: var(--brand); color: var(--on-brand); border-radius: 8px; font: 700 2.5rem/1 var(--font-head); }
+.permit-title { font-weight: 700; text-transform: uppercase; font-size: .8rem; letter-spacing: .06em; }
+.permit-zone { font: 700 1.5rem/1.1 var(--font-head); }
+.permit-reg { font-family: ui-monospace, monospace; font-size: .9rem; letter-spacing: .1em; border-top: 2px dashed var(--on-signal); padding-top: .2rem; }
+
+/* Sections are open text with a left rule, not cards. */
+main { padding-block: 2rem 4rem; }
+main > section[data-region] { border-left: 4px solid var(--accent); padding: .25rem 0 .25rem 1.25rem; margin: 0 0 2.25rem; }
+main > section[data-region] p:last-child { margin-bottom: 0; }
+
+/* The form is one sheet with a green top bar. */
+form[data-steps] { background: var(--surface); border: 1px solid var(--line); border-top: 8px solid var(--brand); border-radius: 4px; padding: .5rem 1.5rem 1.5rem; margin: 0 0 2.5rem; }
+fieldset { border: 0; border-bottom: 1px solid var(--line); margin: 0; padding: 0 0 1.5rem; min-width: 0; }
+fieldset:last-of-type { border-bottom: 0; }
+legend { font-size: 1.3rem; font-weight: 650; padding: 1.25rem 0 0; float: left; width: 100%; }
+legend + * { clear: both; }
+label { display: block; margin-top: 1rem; font-weight: 700; }
+label.inline { display: inline; font-weight: 400; }
+input:not([type="checkbox"]), select { display: block; width: 100%; max-width: 30rem; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--line); border-radius: 4px; padding: .5rem .6rem; margin-top: .3rem; }
+input[type="checkbox"] { width: 1.4rem; height: 1.4rem; vertical-align: -.25rem; margin-right: .4rem; accent-color: var(--accent); }
+button { font: inherit; font-weight: 700; padding: .6rem 1.2rem; margin-top: 1rem; color: var(--accent); background: transparent; border: 2px solid currentColor; border-radius: 4px; cursor: pointer; }
+button[type="submit"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+button:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Anything the assistant changed: yellow tint, a short flash, and a label for the steps view. */
+[data-adapted] { background: var(--tint); box-shadow: -1.25rem 0 0 var(--tint); padding: .25rem .5rem .25rem 0; animation: adapted-flash 1.2s ease-out; }
+@keyframes adapted-flash { from { background: var(--signal); color: var(--on-signal); } }
+@media (prefers-reduced-motion: reduce) { [data-adapted] { animation: none; } }
+.adapt-note { border-left: 4px solid var(--signal); padding-left: .75rem; box-shadow: none; }
+.adapt-badge { display: inline-block; font-weight: 700; background: var(--signal); color: var(--on-signal); border-radius: 999px; padding: .1rem .75rem; margin-bottom: .5rem; }
+.adapt-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .75rem 0; border-bottom: 1px solid var(--line); }
+.adapt-nav button { margin: 0; }
+
+.adapt-bar { background: var(--tint); border-left: 6px solid var(--signal); border-radius: 4px; padding: .5rem 1rem 1rem; margin: 1.5rem 0 0; }
 .adapt-bar button { margin-right: .5rem; }
-main:focus { outline: none; }
 /* Fixed to the bottom of the screen so it is seen wherever the visitor has scrolled, and it never
    pushes the text they are reading. */
-.adapt-offer { position: fixed; left: 1rem; right: 1rem; bottom: 1rem; max-width: 36rem; max-height: 40vh; overflow: auto; margin: 0 auto; padding: .5rem 1rem 1rem; background: var(--bg); color: var(--text); border: 2px solid var(--accent); border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, .3); z-index: 1000; }
+.adapt-offer { position: fixed; left: 1rem; right: 1rem; bottom: 1rem; max-width: 36rem; max-height: 40vh; overflow: auto; margin: 0 auto; padding: .5rem 1rem 1rem; background: var(--surface); color: var(--text); border: 2px solid var(--accent); border-top-width: 6px; border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, .3); z-index: 1000; }
 .adapt-offer button { margin-right: .5rem; }
+
+@media (max-width: 40rem) {
+  .hero-inner { padding-block: 1.5rem; }
+  .permit { width: 12.5rem; transform: rotate(-2deg); }
+  form[data-steps] { padding-inline: 1rem; }
+}

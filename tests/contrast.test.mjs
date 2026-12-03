@@ -26,6 +26,14 @@ test("the page's colors pass in light and dark mode", () => {
     assert.ok(ratio(t.text, t.bg) >= 4.5, `${name} text on background`);
     assert.ok(ratio(t.accent, t.bg) >= 4.5, `${name} accent on background`);
     assert.ok(ratio(t.line, t.bg) >= 3, `${name} borders on background`);
+    for (const ground of ["surface", "tint"]) assert.ok(ratio(t.text, t[ground]) >= 4.5, `${name} text on ${ground}`);
+    for (const ground of ["bg", "surface"]) assert.ok(ratio(t.muted, t[ground]) >= 4.5, `${name} muted text on ${ground}`);
+    assert.ok(ratio(t.accent, t.surface) >= 4.5, `${name} accent on surface`);
+    assert.ok(ratio(t["on-accent"], t.accent) >= 4.5, `${name} text on accent buttons`);
+    assert.ok(ratio(t.line, t.surface) >= 3, `${name} input borders on surface`);
+    assert.ok(ratio(t["on-brand"], t.brand) >= 4.5, `${name} masthead text`);
+    assert.ok(ratio(t["on-signal"], t.signal) >= 4.5, `${name} text on yellow`);
+    assert.ok(ratio(t.signal, t.focus) >= 3, `${name} focus ring parts differ`);
   }
 });
 

@@ -1,5 +1,6 @@
 /* Assistant layout. Append to the site's stylesheet and set the colors to the site's palette. */
-.assistant { margin-top: 48px; }
+.assistant { margin-top: 48px; border-left: 4px solid var(--accent); padding-left: 1.25rem; }
+#agent-app { color-scheme: light; font-size: 16px; }
 
 /* The runtime reads these variables for its chat, settings and agent panels.
    The chat background below also uses --ns-bg. White text sits on --ns-primary (the
@@ -7,15 +8,15 @@
    (Send while a turn is steered), so give both at least 4.5:1 contrast with white.
    --ns-accent also underlines the chat header. */
 #agent-app {
-  --ns-font: system-ui, sans-serif;
+  --ns-font: "Atkinson Hyperlegible", Verdana, system-ui, sans-serif;
   --ns-bg: #ffffff;
-  --ns-fg: #1f2328;
-  --ns-primary: #2563eb;
-  --ns-accent: #2563eb;
-  --ns-border: #d0d7de;
+  --ns-fg: #13272b;
+  --ns-primary: #0d5a47;
+  --ns-accent: #0d5a47;
+  --ns-border: #c5d0cd;
   --ns-panelbg: #ffffff;
-  --ns-msgbg: #f6f8fa;
-  --ns-muted: #59636e;
+  --ns-msgbg: #f4f6f3;
+  --ns-muted: #46585c;
 }
 
 /* The widget keeps its own light colors on both light and dark pages. Give it its own surface,
